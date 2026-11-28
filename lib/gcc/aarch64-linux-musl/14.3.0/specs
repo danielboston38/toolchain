@@ -1,0 +1,6 @@
+*self_spec:
+%{!shared:%{!static:%{!static-pie:%{no-pie:-static;:-static-pie}}}}
+
+*libgcc:
+%{shared:%{static-libgcc:-lgcc -lgcc_eh;:-lgcc --push-state --as-needed -lgcc_s --pop-state};:-lgcc -lgcc_eh}
+

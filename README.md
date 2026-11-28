@@ -16,7 +16,7 @@ The two have no shared history.
 | binutils | 2.44 (its own `as`, `ld`, ...) |
 | libc | musl 1.2.5 (its own headers and libraries) |
 | Kernel headers | Linux 6.15.7 |
-| Defaults | PIE (`--enable-default-pie`) |
+| Defaults | static-pie programs, like the rest of Oasis |
 | Size | about 177 MB |
 
 This layout differs from `master`: it is self-contained. It brings its own
@@ -30,12 +30,14 @@ binutils and musl instead of using the system's `/bin/as`, `/bin/ld` and
 git clone -b aarch64-linux-musl --single-branch https://github.com/danielboston38/toolchain.git /opt/gcc
 for t in gcc g++ cpp c++; do ln -sf /opt/gcc/bin/$t /bin/$t; done
 ln -sf /opt/gcc/bin/gcc /bin/cc
-# Programs gcc builds are dynamic by default; Oasis has no musl loader.
-ln -sf /opt/gcc/lib/libc.so /lib/ld-musl-aarch64.so.1
-echo /opt/gcc/lib > /etc/ld-musl-aarch64.path
 ```
 
-Use `cc -static` for static programs, as the rest of Oasis is.
+Nothing else is needed. Programs are static by default, so they need no
+dynamic loader. `lib/gcc/aarch64-linux-musl/14.3.0/specs` does this: it
+adds `-static-pie` unless you pass `-shared`, `-static`, `-static-pie` or
+`-no-pie` (which gives plain `-static`). It also makes non-shared links use
+the static unwinder (`-lgcc_eh`). Without that, g++ leaves it out and C++
+exceptions fail to link.
 
 `usr` is a link to `.` on purpose. GCC's sysroot is its own prefix, and it
 looks for libc headers in `<sysroot>/usr/include`; musl-cross-make puts them
@@ -60,7 +62,10 @@ COMMON_CONFIG += CC="aarch64-linux-musl-gcc -static --static" CXX="aarch64-linux
 COMMON_CONFIG += CFLAGS="-Os -g0" CXXFLAGS="-Os -g0" LDFLAGS="-s"
 ```
 
-The build-oasis.sh aarch64 work (`setup_native_toolchain_aarch64`)
-automates this.
+The specs file is added after the build. The build-oasis.sh aarch64 work
+(`setup_native_toolchain_aarch64`, `install_gcc_static_specs`) automates
+all of this.
 
-Tested inside Oasis under vfkit: C, C++ and `-static` C programs compile and run.
+Tested inside Oasis under vfkit: `cc` and `g++` build static programs with
+no interpreter, and a C++ program that throws and catches an exception
+runs correctly.
